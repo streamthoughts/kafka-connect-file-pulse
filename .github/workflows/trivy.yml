@@ -18,9 +18,25 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-24.04
+    env:
+      # Read POMs from ~/.m2 only: Maven Central rate-limits Trivy's remote lookups (HTTP 429).
+      TRIVY_OFFLINE_SCAN: 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Java
+        uses: actions/setup-java@e9fbacdec3bb3b6036605a3e6f7995d66773a8c6 # v3.14.2
+        with:
+          java-version: '11'
+          distribution: 'zulu'
+          cache: 'maven'
+
+      # Trivy resolves dependencies from ~/.m2. Without this step, an offline scan misses most of them.
+      - name: Populate the local Maven repository
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -ntp -B package -DskipTests -Dspotbugs.skip=true
 
       - name: Run Trivy vulnerability scanner (SARIF)
         if: github.event_name == 'push'
@@ -55,13 +71,25 @@ jobs:
           output: 'trivy-results.txt'
           severity: 'CRITICAL,HIGH'
 
+      - name: Upload full Trivy report
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-results
+          path: trivy-results.txt
+          if-no-files-found: error
+
       - name: Add vulnerability report to PR
         if: github.event_name == 'pull_request'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
-            const trivyResults = fs.readFileSync('trivy-results.txt', 'utf8');
+            const fullResults = fs.readFileSync('trivy-results.txt', 'utf8');
+            // GitHub rejects comments longer than 65536 characters.
+            const maxLength = 60000;
+            const truncated = fullResults.length > maxLength;
+            const trivyResults = truncated ? fullResults.slice(0, maxLength) : fullResults;
 
             let body = '## Security Scan Results\n\n';
 
@@ -70,6 +98,9 @@ jobs:
             } else {
               body += 'Vulnerabilities detected:\n\n';
               body += '```\n' + trivyResults + '\n```\n';
+              if (truncated) {
+                body += '\nReport truncated. Download the full `trivy-results` artifact from the workflow run.\n';
+              }
             }
 
             body += '\n\n<sub>Scanned by [Trivy](https://github.com/aquasecurity/trivy)</sub>';

@@ -48,6 +48,21 @@
             <artifactId>kafka-connect-filepulse-dataformat</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- START Test dependencies -->
+        <dependency>
+            <!-- Required by ParquetWriter to generate test files -->
+            <groupId>org.apache.hadoop</groupId>
+            <artifactId>hadoop-mapreduce-client-core</artifactId>
+            <version>${apache.hadoop.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- END Test dependencies -->
     </dependencies>
 
 </project>

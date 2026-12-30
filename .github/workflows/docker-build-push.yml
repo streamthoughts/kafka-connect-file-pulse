@@ -15,14 +15,17 @@ env:
   JAVA_VERSION: '11'
   JAVA_DISTRO: 'zulu'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     if: github.repository == 'streamthoughts/kafka-connect-file-pulse'
     name: 'Build Docker Image'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: 'Set Docker Image Build-Args'
         run: |
@@ -32,7 +35,7 @@ jobs:
           echo "CREATED=$(date --rfc-3339=seconds)" >> $GITHUB_ENV
 
       - name: 'Set up Java'
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@e9fbacdec3bb3b6036605a3e6f7995d66773a8c6 # v3.14.2
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRO }}
@@ -47,7 +50,7 @@ jobs:
         run: cp ./connect-file-pulse-plugin/target/components/packages/streamthoughts-kafka-connect-file-pulse-${{ env.VERSION }}.zip ./docker/ \
 
       - name: 'Login to DockerHub'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -61,13 +64,13 @@ jobs:
         run: echo "DOCKER_TAG=${{ env.VERSION }}" >> $GITHUB_ENV
 
       - name: 'Login to DockerHub'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: 'Build & Push to Docker Hub'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: docker
           platforms: linux/amd64,linux/arm64
@@ -83,7 +86,7 @@ jobs:
 
       - name: 'Build & Push to Docker Hub (Latest)'
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: docker
           platforms: linux/amd64,linux/arm64
